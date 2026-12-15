@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+data/
+outputs/
+*.safetensors
+.DS_Store
