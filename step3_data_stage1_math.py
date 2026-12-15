@@ -62,7 +62,7 @@ def _fmt_const(c: int) -> str:
 
 
 def gen_arith() -> Tuple[str, str]:
-    kind = random.choice(["bin", "bin", "bin", "paren", "chain"])
+    kind = random.choice(["bin", "paren", "chain", "multi_chain", "percent", "percent"])
     if kind == "bin":
         op = random.choice(["+", "-", "*", "/"])
         if op in ("+", "-"):
@@ -89,20 +89,61 @@ def gen_arith() -> Tuple[str, str]:
         b = _rand_balanced(3)
         c = _rand_balanced(2)
         op1 = random.choice(["+", "-"])
-        op2 = random.choice(["*", "+"])
+        op2 = random.choice(["*", "+", "/"])
+        if op2 == "/":
+            c = random.randint(1, 20)
         if random.random() < 0.5:
             expr = f"({a} {op1} {b}) {op2} {c}"
         else:
             expr = f"{c} * ({a} {op1} {b})"
         return _maybe_compact(expr), expr
 
-    # chain: a + b * c or a - b * c
-    a = _rand_balanced(3)
-    b = _rand_balanced(2)
-    c = _rand_balanced(2)
+    if kind == "chain":
+        a = _rand_balanced(3)
+        b = _rand_balanced(2)
+        c = _rand_balanced(2)
+        op = random.choice(["+", "-"])
+        expr = f"{a} {op} {b} * {c}"
+        return _maybe_compact(expr), expr
+
+    if kind == "multi_chain":
+        # 3~4 個連續混合運算符（例如 1 + 2 * 3 / 6 或 10 - 4 * 5 / 2 + 3）
+        n_terms = random.choice([4, 4, 5])
+        nums = [_rand_balanced(2) for _ in range(n_terms)]
+        ops = [random.choice(["+", "-", "*", "/"]) for _ in range(n_terms - 1)]
+        parts = [str(nums[0])]
+        for i, op in enumerate(ops):
+            val = nums[i + 1]
+            if op == "/" and val == 0:
+                val = random.randint(1, 12)
+            parts.append(op)
+            parts.append(str(val))
+        expr = " ".join(parts)
+        return _maybe_compact(expr), expr
+
+    # percent: 百分比混合運算（例如 1% + 2 * 3 / 6、50% * 80、200 + 15%）
+    pct_kind = random.choice(["pct_chain", "pct_chain", "pct_mul", "pct_add"])
+    p = random.randint(1, 99)
+    if pct_kind == "pct_chain":
+        b = random.randint(1, 20)
+        c = random.randint(1, 20)
+        d = random.randint(1, 20)
+        op1 = random.choice(["+", "-"])
+        op2 = random.choice(["*", "/"])
+        op3 = random.choice(["/", "*"])
+        q = f"{p}% {op1} {b} {op2} {c} {op3} {d}"
+        calc = f"({p} / 100) {op1} {b} {op2} {c} {op3} {d}"
+        return _maybe_compact(q), calc
+    if pct_kind == "pct_mul":
+        x = _rand_balanced(3)
+        q = f"{p}% * {x}" if random.random() < 0.5 else f"{x} * {p}%"
+        calc = f"({p} / 100) * {x}" if q.startswith(f"{p}%") else f"{x} * ({p} / 100)"
+        return _maybe_compact(q), calc
+    x = _rand_balanced(2)
     op = random.choice(["+", "-"])
-    expr = f"{a} {op} {b} * {c}"
-    return _maybe_compact(expr), expr
+    q = f"{p}% {op} {x}" if random.random() < 0.5 else f"{x} {op} {p}%"
+    calc = f"({p} / 100) {op} {x}" if q.startswith(f"{p}%") else f"{x} {op} ({p} / 100)"
+    return _maybe_compact(q), calc
 
 
 def gen_decimal() -> Tuple[str, str]:
@@ -217,12 +258,12 @@ def gen_linear_2var() -> Tuple[str, str]:
 
 
 GENERATORS = [
-    ("arith", 0.25, gen_arith),
-    ("decimal", 0.12, gen_decimal),
-    ("func", 0.13, gen_func),
-    ("linear_1var", 0.25, gen_linear_1var),
-    ("quad_1var", 0.13, gen_quad_1var),
-    ("linear_2var", 0.12, gen_linear_2var),
+    ("arith", 0.34, gen_arith),
+    ("decimal", 0.11, gen_decimal),
+    ("func", 0.11, gen_func),
+    ("linear_1var", 0.22, gen_linear_1var),
+    ("quad_1var", 0.11, gen_quad_1var),
+    ("linear_2var", 0.11, gen_linear_2var),
 ]
 
 
