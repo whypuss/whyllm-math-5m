@@ -23,6 +23,19 @@ from step5_calc_sandbox import eval_calc, fmt_num
 VARS = ["x", "y", "z", "a", "b", "n", "k", "t"]
 
 
+def _rand_balanced(max_digits: int = 4) -> int:
+    """按位數均勻抽樣（1位、2位、3位、4位機率相等），確保 1+1 等小數與大數都充分訓練。"""
+    d = random.randint(1, max_digits)
+    if d == 1:
+        return random.randint(0, 9)
+    return random.randint(10 ** (d - 1), 10 ** d - 1)
+
+
+def _maybe_compact(q: str) -> str:
+    """隨機保留或移除空格，讓模型同時精通 '2x + 5 = 17' 與 '2x+5=17'。"""
+    return q.replace(" ", "") if random.random() < 0.5 else q
+
+
 def _fmt_term(coef: int, var: str, first: bool = False) -> str:
     """將係數與變數格式化成自然數學寫法（例如 2x, -x, + 3x）。"""
     implicit = random.random() < 0.65
@@ -49,44 +62,47 @@ def _fmt_const(c: int) -> str:
 
 
 def gen_arith() -> Tuple[str, str]:
-    kind = random.choice(["bin", "bin", "paren", "chain"])
+    kind = random.choice(["bin", "bin", "bin", "paren", "chain"])
     if kind == "bin":
         op = random.choice(["+", "-", "*", "/"])
         if op in ("+", "-"):
-            a = random.randint(0, 9999)
-            b = random.randint(0, 9999)
+            a = _rand_balanced(4)
+            b = _rand_balanced(4)
             expr = f"{a} {op} {b}"
         elif op == "*":
-            a = random.randint(2, 999)
-            b = random.randint(2, 99)
+            a = _rand_balanced(3)
+            b = _rand_balanced(2)
             expr = f"{a} * {b}"
         else:
-            b = random.randint(2, 99)
-            ans = random.randint(1, 500)
-            a = b * ans
+            if random.random() < 0.5:
+                b = random.randint(1, 99)
+                ans = _rand_balanced(3)
+                a = b * ans
+            else:
+                a = _rand_balanced(3)
+                b = random.randint(1, 50)
             expr = f"{a} / {b}"
-        q = expr if random.random() < 0.5 else expr.replace(" ", "")
-        return q, expr
+        return _maybe_compact(expr), expr
 
     if kind == "paren":
-        a = random.randint(1, 200)
-        b = random.randint(1, 200)
-        c = random.randint(2, 30)
+        a = _rand_balanced(3)
+        b = _rand_balanced(3)
+        c = _rand_balanced(2)
         op1 = random.choice(["+", "-"])
         op2 = random.choice(["*", "+"])
         if random.random() < 0.5:
             expr = f"({a} {op1} {b}) {op2} {c}"
         else:
             expr = f"{c} * ({a} {op1} {b})"
-        return expr, expr
+        return _maybe_compact(expr), expr
 
     # chain: a + b * c or a - b * c
-    a = random.randint(10, 500)
-    b = random.randint(2, 40)
-    c = random.randint(2, 40)
+    a = _rand_balanced(3)
+    b = _rand_balanced(2)
+    c = _rand_balanced(2)
     op = random.choice(["+", "-"])
     expr = f"{a} {op} {b} * {c}"
-    return expr, expr
+    return _maybe_compact(expr), expr
 
 
 def gen_decimal() -> Tuple[str, str]:
@@ -97,7 +113,7 @@ def gen_decimal() -> Tuple[str, str]:
         a = round(random.randint(1, 99) / 10.0, 1)
         b = round(random.randint(1, 50) / 10.0, 1)
     expr = f"{a} {op} {b}"
-    return expr, expr
+    return _maybe_compact(expr), expr
 
 
 def gen_func() -> Tuple[str, str]:
@@ -112,19 +128,19 @@ def gen_func() -> Tuple[str, str]:
         if random.random() < 0.5:
             expr = f"sqrt({r * r})"
         else:
-            k = random.randint(1, 50)
+            k = _rand_balanced(2)
             op = random.choice(["+", "-"])
             expr = f"sqrt({r * r}) {op} {k}"
-        return expr, expr
+        return _maybe_compact(expr), expr
     if kind == "mod":
-        a = random.randint(10, 999)
+        a = _rand_balanced(3)
         b = random.randint(2, 29)
         expr = f"{a} % {b}"
-        return expr, expr
+        return _maybe_compact(expr), expr
     a = random.randint(-200, -1)
-    b = random.randint(1, 100)
+    b = _rand_balanced(2)
     expr = f"abs({a}) + {b}"
-    return expr, expr
+    return _maybe_compact(expr), expr
 
 
 def gen_linear_1var() -> Tuple[str, str]:
@@ -143,7 +159,7 @@ def gen_linear_1var() -> Tuple[str, str]:
             calc = f"({c} - {b}) / {a}"
         else:
             calc = f"({c} + {-b}) / {a}"
-        return q, calc
+        return _maybe_compact(q), calc
 
     if kind == "ax+b=dx+c":
         a = random.randint(2, 15)
@@ -156,7 +172,7 @@ def gen_linear_1var() -> Tuple[str, str]:
         rhs = f"{_fmt_term(d, v, first=True)}{_fmt_const(c)}"
         q = f"{lhs} = {rhs}"
         calc = f"({c} - ({b})) / ({a} - {d})" if b < 0 else f"({c} - {b}) / ({a} - {d})"
-        return q, calc
+        return _maybe_compact(q), calc
 
     # x / a + b = c
     a = random.randint(2, 12)
@@ -165,7 +181,7 @@ def gen_linear_1var() -> Tuple[str, str]:
     c = ans // a + b
     q = f"{v} / {a}{_fmt_const(b)} = {c}"
     calc = f"({c} + {-b}) * {a}" if b < 0 else f"({c} - {b}) * {a}"
-    return q, calc
+    return _maybe_compact(q), calc
 
 
 def gen_quad_1var() -> Tuple[str, str]:
@@ -180,7 +196,7 @@ def gen_quad_1var() -> Tuple[str, str]:
     c_str = _fmt_const(c)
     q = f"{a_str}{b_str}{c_str} = 0"
     calc = f"quad({a}, {b}, {c})"
-    return q, calc
+    return _maybe_compact(q), calc
 
 
 def gen_linear_2var() -> Tuple[str, str]:
@@ -197,7 +213,7 @@ def gen_linear_2var() -> Tuple[str, str]:
     eq2 = f"{_fmt_term(a2, 'x', first=True)}{_fmt_term(b2, 'y', first=False)} = {c2}"
     q = f"{eq1}; {eq2}"
     calc = f"lin2({a1}, {b1}, {c1}, {a2}, {b2}, {c2})"
-    return q, calc
+    return _maybe_compact(q), calc
 
 
 GENERATORS = [
